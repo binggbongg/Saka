@@ -1,10 +1,12 @@
 {% extends 'base.html' %}
 {% load static %}
+{% load l10n %}
 
 {% block title %}Audit Details - {{ audit.establishment.name }}{% endblock %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="{% static 'css/audits/audits_page.css' %}?v=3">
+<link rel="stylesheet" href="{% static 'css/audits/audits_page.css' %}?v=4">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
 {% endblock %}
 
 {% block content %}
@@ -17,8 +19,35 @@
             <h1 class="page-title">{{ audit.establishment.name }}</h1>
             <p class="page-lead">{{ audit.establishment.address_text }}</p>
             <p class="page-meta">
-                Coordinates: {{ audit.establishment.latitude }}, {{ audit.establishment.longitude }}
+                Coordinates: {{ audit.establishment.latitude|unlocalize }}, {{ audit.establishment.longitude|unlocalize }}
             </p>
+            <div id="detail-map" class="geotag-map" style="height: 220px; margin-top: 0.75rem;"
+                data-lat="{{ audit.establishment.latitude|unlocalize }}"
+                data-lng="{{ audit.establishment.longitude|unlocalize }}"
+                data-name="{{ audit.establishment.name }}">
+            </div>
+            <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+            <script>
+                (function () {
+                    const el = document.getElementById("detail-map");
+                    if (!el || typeof L === "undefined") return;
+
+                    const lat = parseFloat(el.dataset.lat);
+                    const lng = parseFloat(el.dataset.lng);
+                    if (Number.isNaN(lat) || Number.isNaN(lng)) return;
+
+                    const detailMap = L.map("detail-map").setView([lat, lng], 17);
+                    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+                        maxZoom: 19,
+                        attribution: "&copy; OpenStreetMap"
+                    }).addTo(detailMap);
+
+                    // textContent (not an HTML string) prevents XSS from user-submitted names
+                    const popup = document.createElement("div");
+                    popup.textContent = el.dataset.name;
+                    L.marker([lat, lng]).addTo(detailMap).bindPopup(popup).openPopup();
+                })();
+            </script>
         </div>
     </header>
 

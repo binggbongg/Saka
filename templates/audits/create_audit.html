@@ -1,10 +1,11 @@
 {% extends 'base.html' %}
 {% load static %}
 
-{% block title %}Submit Accessibility Audit - Saka{% endblock %}
+{% block title %}New Accessibility Audit - Saka{% endblock %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="{% static 'css/audits/audits_page.css' %}?v=3">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+<link rel="stylesheet" href="{% static 'css/audits/audits_page.css' %}?v=4">
 {% endblock %}
 
 {% block content %}
@@ -14,76 +15,127 @@
         <a href="{% url 'audit_list' %}" class="back-link">&larr; Back to audits</a>
         <div>
             <h1 class="page-title">Submit Accessibility Audit</h1>
-            <p class="page-lead">Report the current physical accessibility features of an establishment in Metro Cebu.</p>
+            <p class="page-lead">Search any location, use your current GPS position, or click the map to drop a pin.</p>
         </div>
     </header>
 
-    <form method="POST" action="{% url 'create_audit' %}" class="form-card">
+    <form method="POST" action="{% url 'create_audit' %}" class="form-card" id="audit-create-form">
         {% csrf_token %}
 
-        <!-- Step 1: Establishment -->
-        <div class="form-step">
-            <label for="establishment_id" class="step-title">
-                <span class="step-num" aria-hidden="true">1</span> Select establishment
-            </label>
-            <select name="establishment_id" id="establishment_id" required>
-                <option value="" disabled selected>Choose an establishment</option>
-                {% for est in establishments %}
-                    <option value="{{ est.establishment_id }}">{{ est.name }} ({{ est.category }})</option>
-                {% endfor %}
-            </select>
-        </div>
-
-        <!-- Step 2: Checklist -->
+        <!-- Step 1: Location Pinning -->
         <fieldset class="form-step">
             <legend class="step-title">
-                <span class="step-num" aria-hidden="true">2</span> Accessibility features present
+                <span class="step-num">1</span>
+                Pin Location
             </legend>
-            <p class="step-hint">Tick every feature you actually saw on site.</p>
+
+            <div class="geo-toolbar">
+                <input type="text" id="place-search" class="geo-input"
+                       placeholder="Search building or street (e.g., SM City Cebu, IT Park)..."
+                       aria-label="Search for a place or street">
+                <button type="button" id="btn-search-place" class="btn-gps">Search</button>
+                <button type="button" id="btn-use-gps" class="btn-gps">Use My Location</button>
+            </div>
+
+            <!-- Search results list (populated when user searches) -->
+            <ul id="search-results" class="search-results" hidden></ul>
+
+            <!-- Screen-reader & visual status updates -->
+            <p id="geo-status" class="step-hint" role="status" aria-live="polite">
+                Centered on Cebu City. Search above, tap "Use My Location", or click/drag the map pin.
+            </p>
+
+            <div id="geotag-map" class="geotag-map" role="region"
+                 aria-label="Interactive map for pinning establishment coordinates"></div>
+
+            <!-- Editable fields so keyboard/screen-reader users can verify or type manually -->
+            <div class="geo-fields">
+                <div class="geo-field">
+                    <label for="id_name">Establishment / Place Name *</label>
+                    <input type="text" id="id_name" name="name" class="geo-input" required
+                           placeholder="e.g., Ayala Center Cebu - Main Entrance">
+                </div>
+
+                <div class="geo-field">
+                    <label for="id_category">Category *</label>
+                    <select id="id_category" name="category" required>
+                        <option value="">Select a category...</option>
+                        <option value="Mall / Commercial">Mall / Commercial</option>
+                        <option value="Food & Cafe">Food &amp; Cafe</option>
+                        <option value="Healthcare">Healthcare</option>
+                        <option value="Education">Education</option>
+                        <option value="Government / Civic">Government / Civic</option>
+                        <option value="Transit / Terminal">Transit / Terminal</option>
+                        <option value="Public Space">Public Space</option>
+                    </select>
+                </div>
+
+                <div class="geo-field">
+                    <label for="id_address_text">Street Address *</label>
+                    <input type="text" id="id_address_text" name="address_text" class="geo-input" required
+                           placeholder="Auto-filled from map pin or enter manually">
+                </div>
+
+                <div class="geo-coords-row">
+                    <!-- Filled automatically by geotag_map.js when a pin is dropped -->
+                    <input type="hidden" id="id_latitude" name="latitude" value="">
+                    <input type="hidden" id="id_longitude" name="longitude" value="">
+
+                    <p id="pin-error" class="form-error" role="alert" hidden>
+                        Please drop a pin on the map before submitting.
+                    </p>
+                </div>
+            </div>
+        </fieldset>
+
+        <!-- Step 2: Accessibility Checklist -->
+        <fieldset class="form-step">
+            <legend class="step-title">
+                <span class="step-num">2</span>
+                Accessibility Features Observed
+            </legend>
+            <p class="step-hint">Select all features verified at this entrance or facility.</p>
 
             <div class="check-grid">
                 <label class="check-tile">
                     <input type="checkbox" name="has_ramp_step_free">
-                    <span>Ramp / step-free access</span>
+                    <span>Step-Free / Ramp Access</span>
                 </label>
-
                 <label class="check-tile">
                     <input type="checkbox" name="has_wide_door">
-                    <span>Wide doorway (wheelchair accessible width)</span>
+                    <span>Wide Doorway</span>
                 </label>
-
                 <label class="check-tile">
                     <input type="checkbox" name="has_elevator">
-                    <span>Elevator for multi-floor access</span>
+                    <span>Working Elevator</span>
                 </label>
-
                 <label class="check-tile">
                     <input type="checkbox" name="has_accessible_restroom">
-                    <span>Dedicated accessible / PWD restroom</span>
+                    <span>PWD Accessible Restroom</span>
                 </label>
-
                 <label class="check-tile">
                     <input type="checkbox" name="has_tactical_signage">
-                    <span>Tactile paving / braille signage</span>
+                    <span>Tactile / Braille Signage</span>
                 </label>
             </div>
         </fieldset>
 
-        <!-- Step 3: Photo -->
-        <div class="form-step">
-            <label for="image_url" class="step-title">
-                <span class="step-num" aria-hidden="true">3</span> Photo URL <span class="step-optional">(optional)</span>
-            </label>
-            <input type="url" name="image_url" id="image_url" placeholder="https://example.com/photo.jpg">
-            <p class="step-hint">Link directly to a hosted photo of the ramp, entrance, or facility.</p>
-        </div>
+        <!-- Step 3: Optional Photo -->
+        <fieldset class="form-step">
+            <legend class="step-title">
+                <span class="step-num">3</span>
+                Photo Evidence <span class="step-optional">(optional)</span>
+            </legend>
+            <input type="url" name="image_url" placeholder="https://example.com/ramp-photo.jpg">
+        </fieldset>
 
-        <!-- Actions -->
         <div class="form-actions">
-            <button type="submit" class="btn-submit">Submit Audit</button>
+            <button type="submit" class="btn-submit">Submit Audit Report</button>
             <a href="{% url 'audit_list' %}" class="cancel-link">Cancel</a>
         </div>
     </form>
-
 </div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin="" defer></script>
+<script src="{% static 'js/audits/geotag_map.js' %}?v=1" defer></script>
 {% endblock %}

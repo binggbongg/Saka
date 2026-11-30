@@ -649,3 +649,134 @@ fieldset.form-step .step-hint { margin: 0 0 1rem; }
 
     .panel-card { padding: 1.25rem; }
 }
+
+/* ---------- Leaflet Geotagging Map & Controls ---------- */
+.geo-toolbar {
+    display: flex;
+    gap: 0.6rem;
+    flex-wrap: wrap;
+}
+
+.geo-toolbar .geo-input {
+    flex: 1 1 220px;
+}
+
+.geo-input {
+    width: 100%;
+    height: 3.5rem;
+    padding: 0 1rem;
+    background-color: transparent;
+    color: #101010;
+    border: 2px solid #101010;
+    border-radius: 0;
+    font-family: var(--font-body);
+    font-size: 1rem;
+}
+
+.geo-input[readonly] {
+    background-color: rgba(16, 16, 16, 0.08);
+    cursor: default;
+}
+
+.btn-gps {
+    height: 3.5rem;
+    padding: 0 1.2rem;
+    background-color: #101010;
+    color: #FFEA2D;
+    border: 2px solid #101010;
+    border-radius: 0;
+    font-family: var(--font-display);
+    font-size: 1.05rem;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.btn-gps:hover:not(:disabled) {
+    background-color: #FFEA2D;
+    color: #101010;
+}
+
+.btn-gps:disabled {
+    opacity: 0.6;
+    cursor: wait;
+}
+
+.search-results {
+    list-style: none;
+    margin-top: 0.5rem;
+    border: 2px solid #101010;
+    background-color: #101010;
+}
+
+.search-results[hidden],
+.form-error[hidden] {
+    display: none;
+}
+
+.search-results li + li {
+    border-top: 1px solid #3a3a3a;
+}
+
+.search-result-btn {
+    width: 100%;
+    padding: 0.75rem 1rem;
+    background: transparent;
+    color: #FFEA2D;
+    border: 0;
+    text-align: left;
+    font-family: var(--font-body);
+    font-size: 0.9rem;
+    cursor: pointer;
+}
+
+.search-result-btn:hover,
+.search-result-btn:focus-visible {
+    background-color: #FFEA2D;
+    color: #101010;
+}
+
+.geotag-map {
+    width: 100%;
+    height: 380px;
+    border-radius: 8px;
+}
+
+.form-error {
+    color: #b00020;
+    font-weight: 600;
+    margin: 0.5rem 0;
+}
+
+.saka-map-pin {
+    background: transparent;
+    border: 0;
+}
+
+.geo-fields {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    margin-top: 1.25rem;
+}
+
+.geo-field {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+}
+
+.geo-field label {
+    font-size: 0.9rem;
+    font-weight: 700;
+}
+
+@media (max-width: 600px) {
+    .geo-coords-row {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .btn-gps {
+        flex: 1 1 auto;
+    }
+}

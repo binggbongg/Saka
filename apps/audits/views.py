@@ -1,46 +1,24 @@
-from django.shortcuts import render, redirect, get_object_or_404
+from decimal import Decimal, InvalidOperation
+from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db.models import Subquery
+from django.shortcuts import render, redirect, get_object_or_404
 from .models import Establishment, Audit, AuditPhoto, AuditVerification
+from django.views.decorators.http import require_POST
 
-# Temporary preset establishments for testing prior to Google Maps integration
-SAMPLE_ESTABLISHMENTS = [
-    {
-        "name": "CIT-U Main Campus (Library & Admin)",
-        "category": "Education",
-        "address_text": "N. Bacalso Ave, Cebu City",
-        "latitude": 10.297400,
-        "longitude": 123.878400,
-    },
-    {
-        "name": "Ayala Center Cebu",
-        "category": "Mall / Commercial",
-        "address_text": "Cebu Business Park, Cebu City",
-        "latitude": 10.317300,
-        "longitude": 123.905800,
-    },
-    {
-        "name": "Fuente Osmeña Circle Public Park",
-        "category": "Public Space",
-        "address_text": "Osmeña Blvd, Cebu City",
-        "latitude": 10.311400,
-        "longitude": 123.892600,
-    },
-    {
-        "name": "Chong Hua Hospital Fuente",
-        "category": "Healthcare",
-        "address_text": "Fuente Osmeña, Cebu City",
-        "latitude": 10.312900,
-        "longitude": 123.891700,
-    },
-]
+ALLOWED_CATEGORIES = {
+    'Mall / Commercial', 'Food & Cafe', 'Healthcare', 'Education',
+    'Government / Civic', 'Transit / Terminal', 'Public Space',
+}
 
+PH_LAT_RANGE = (Decimal('4.5'), Decimal('21.5'))
+PH_LNG_RANGE = (Decimal('116.0'), Decimal('127.0'))
 
 def audit_list_view(request):
     """Displays all submitted audits (JOIN) and audited establishments (SUBQUERY)."""
     # 1. SQL INNER JOIN: Retrieve audits with related establishment and user records
     audits = Audit.objects.select_related(
-        'establishment', 
+        'establishment',
         'submitted_by_user'
     ).all().order_by('-created_at')
 
@@ -52,11 +30,10 @@ def audit_list_view(request):
         establishment_id__in=Subquery(audited_establishment_ids)
     ).order_by('name')
 
-    # Step 17 Verification: Print generated SQL statements to the terminal
-    print("\n=== GENERATED JOIN SQL ===")
-    print(audits.query)
-    print("\n=== GENERATED SUBQUERY SQL ===")
-    print(establishments.query)
+    # print("\n=== GENERATED JOIN SQL ===")
+    # print(audits.query)
+    # print("\n=== GENERATED SUBQUERY SQL ===")
+    # print(establishments.query)
 
     return render(request, 'audits/audit_list.html', {
         'audits': audits,
@@ -67,12 +44,12 @@ def audit_list_view(request):
 def audit_detail_view(request, audit_id):
     """Displays specific accessibility details, photos, and verifications for an audit."""
     audit = get_object_or_404(
-        Audit.objects.select_related('establishment', 'submitted_by_user'), 
+        Audit.objects.select_related('establishment', 'submitted_by_user'),
         audit_id=audit_id
     )
     photos = audit.photos.all()
     verifications = audit.verifications.select_related('user').all()
-    
+
     return render(request, 'audits/audit_detail.html', {
         'audit': audit,
         'photos': photos,
@@ -82,24 +59,52 @@ def audit_detail_view(request, audit_id):
 
 @login_required
 def create_audit_view(request):
-    """Allows an authenticated user to submit an accessibility audit."""
-    # Seed mock establishments if the database has none yet
-    if not Establishment.objects.exists():
-        for item in SAMPLE_ESTABLISHMENTS:
-            Establishment.objects.get_or_create(
-                name=item["name"],
-                defaults={
-                    "category": item["category"],
-                    "address_text": item["address_text"],
-                    "latitude": item["latitude"],
-                    "longitude": item["longitude"],
-                    "added_by_user": request.user,
-                }
-            )
-
+    """Allows an authenticated user to pin any location via Leaflet and submit an audit."""
     if request.method == 'POST':
-        establishment_id = request.POST.get('establishment_id')
-        establishment = get_object_or_404(Establishment, establishment_id=establishment_id)
+        name = request.POST.get('name', '').strip()
+        category = request.POST.get('category', '').strip()
+        address_text = request.POST.get('address_text', '').strip()
+        raw_lat = request.POST.get('latitude', '').strip()
+        raw_lng = request.POST.get('longitude', '').strip()
+
+        if not (name and category and address_text and raw_lat and raw_lng):
+            messages.error(request, 'Please drop a pin on the map and fill in all required fields.')
+            return render(request, 'audits/create_audit.html')
+
+        if category not in ALLOWED_CATEGORIES:
+            messages.error(request, 'Please choose a valid category.')
+            return render(request, 'audits/create_audit.html')
+
+        try:
+            lat = Decimal(raw_lat).quantize(Decimal('0.000001'))
+            lng = Decimal(raw_lng).quantize(Decimal('0.000001'))
+        except InvalidOperation:
+            messages.error(request, 'Invalid map coordinates. Please select a point on the map.')
+            return render(request, 'audits/create_audit.html')
+
+        if not (lat.is_finite() and lng.is_finite()
+                and PH_LAT_RANGE[0] <= lat <= PH_LAT_RANGE[1]
+                and PH_LNG_RANGE[0] <= lng <= PH_LNG_RANGE[1]):
+            messages.error(request, 'The pinned location must be within the Philippines.')
+            return render(request, 'audits/create_audit.html')
+
+        # Reuse an existing establishment only if BOTH the name and the pin (~15 m) match
+        tolerance = Decimal('0.000150')
+        establishment = Establishment.objects.filter(
+            name__iexact=name,
+            latitude__range=(lat - tolerance, lat + tolerance),
+            longitude__range=(lng - tolerance, lng + tolerance),
+        ).first()
+
+        if not establishment:
+            establishment = Establishment.objects.create(
+                name=name,
+                category=category,
+                address_text=address_text,
+                latitude=lat,
+                longitude=lng,
+                added_by_user=request.user,
+            )
 
         # Checkboxes return 'on' if checked, None if unchecked
         new_audit = Audit.objects.create(
@@ -123,19 +128,19 @@ def create_audit_view(request):
 
         return redirect('audit_detail', audit_id=new_audit.audit_id)
 
-    establishments = Establishment.objects.all().order_by('name')
-    return render(request, 'audits/create_audit.html', {'establishments': establishments})
+    return render(request, 'audits/create_audit.html')
 
 
 @login_required
+@require_POST
 def verify_audit_view(request, audit_id):
     """Records an upvote, confirmation, or review action from another user."""
     audit = get_object_or_404(Audit, audit_id=audit_id)
-    if request.method == 'POST':
-        action_type = request.POST.get('action', 'verified')
+    action_type = request.POST.get('action', 'verified')
+    if action_type in {'verified', 'upvote', 'flagged'}:
         AuditVerification.objects.create(
             audit=audit,
             user=request.user,
-            action=action_type
+            action=action_type,
         )
     return redirect('audit_detail', audit_id=audit.audit_id)
