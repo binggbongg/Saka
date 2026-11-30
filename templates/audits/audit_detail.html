@@ -14,14 +14,14 @@
 
     <header class="page-header page-header--stacked">
         <a href="{% url 'audit_list' %}" class="back-link">&larr; Back to audits</a>
-        <div>
+        <div style="width: 100%">
             <span class="chip">{{ audit.establishment.category }}</span>
             <h1 class="page-title">{{ audit.establishment.name }}</h1>
             <p class="page-lead">{{ audit.establishment.address_text }}</p>
             <p class="page-meta">
                 Coordinates: {{ audit.establishment.latitude|unlocalize }}, {{ audit.establishment.longitude|unlocalize }}
             </p>
-            <div id="detail-map" class="geotag-map" style="height: 220px; margin-top: 0.75rem;"
+            <div id="detail-map" class="geotag-map"
                 data-lat="{{ audit.establishment.latitude|unlocalize }}"
                 data-lng="{{ audit.establishment.longitude|unlocalize }}"
                 data-name="{{ audit.establishment.name }}">

@@ -13,9 +13,11 @@
     <header class="page-header">
         <div>
             <h1 class="page-title">Community Audits</h1>
-            <p class="page-lead">Accessibility reports from contributors across Metro Cebu.</p>
+            <p class="page-lead">Accessibility reports from contributors across the Philippines.</p>
         </div>
+        {% if user.is_authenticated %}
         <a href="{% url 'create_audit' %}" class="btn-new-audit">+ New Audit</a>
+        {% endif %}
     </header>
 
     <!-- Sub tabs -->
@@ -73,7 +75,7 @@
 
     <!-- Tab 2: SUBQUERY results — Audited establishments -->
     <section class="tab-panel" role="tabpanel" id="panel-places" aria-labelledby="tab-places" hidden>
-        <p class="panel-lead">Only locations in Metro Cebu with at least one submitted accessibility audit.</p>
+        <p class="panel-lead">Establishments with at least one submitted accessibility audit.</p>
 
         <div class="place-grid">
             {% for establishment in establishments %}
