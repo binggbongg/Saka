@@ -7,7 +7,7 @@ def register_view(request):
     if request.method == "POST":
         u = request.POST.get('username')
         p = request.POST.get('password')
-        c = request.POST.get('confirm_pass')
+        c = request.POST.get('confirm_password')
 
         if p != c:
             error = "Passwords do not match. Try again."
